@@ -1,0 +1,53 @@
+@model WaterQualityAnalysis
+<partial name="_FormErrors" />
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="AnalysisDate" class="form-label"></label>
+        <input asp-for="AnalysisDate" class="form-control" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+        <span asp-validation-for="AnalysisDate"></span>
+    </div>
+    <div class="col-md-6 d-none d-md-block"></div>
+    <div class="col-md-6">
+        <label asp-for="TdsInlet" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="TdsInlet" value="@(Model.Id == 0 && Model.TdsInlet == 0 && !ViewData.ModelState.ContainsKey("TdsInlet") ? "" : Model.TdsInlet.ToString(System.Globalization.CultureInfo.InvariantCulture))" class="form-control" type="number" lang="en" step="any" min="0" inputmode="decimal" placeholder="800" />
+            <span class="input-group-text">ppm</span>
+        </div>
+        <span asp-validation-for="TdsInlet"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="TdsOutlet" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="TdsOutlet" value="@(Model.Id == 0 && Model.TdsOutlet == 0 && !ViewData.ModelState.ContainsKey("TdsOutlet") ? "" : Model.TdsOutlet.ToString(System.Globalization.CultureInfo.InvariantCulture))" class="form-control" type="number" lang="en" step="any" min="0" inputmode="decimal" placeholder="35" />
+            <span class="input-group-text">ppm</span>
+        </div>
+        <div class="form-text">الحد الأقصى المسموح: @WaterQualityAnalysis.MaxTdsOutlet ppm</div>
+        <span asp-validation-for="TdsOutlet"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Ph" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="Ph" value="@(Model.Id == 0 && Model.Ph == 0 && !ViewData.ModelState.ContainsKey("Ph") ? "" : Model.Ph.ToString(System.Globalization.CultureInfo.InvariantCulture))" class="form-control" type="number" lang="en" step="0.01" min="0" max="14" inputmode="decimal" placeholder="7.2" />
+            <span class="input-group-text">pH</span>
+        </div>
+        <div class="form-text">المجال المقبول: @WaterQualityAnalysis.MinPh – @WaterQualityAnalysis.MaxPh</div>
+        <span asp-validation-for="Ph"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Turbidity" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="Turbidity" value="@(Model.Id == 0 && Model.Turbidity == 0 && !ViewData.ModelState.ContainsKey("Turbidity") ? "" : Model.Turbidity.ToString(System.Globalization.CultureInfo.InvariantCulture))" class="form-control" type="number" lang="en" step="0.01" min="0" inputmode="decimal" placeholder="0.15" />
+            <span class="input-group-text">NTU</span>
+        </div>
+        <div class="form-text">الحد الأقصى المسموح: @WaterQualityAnalysis.MaxTurbidity NTU</div>
+        <span asp-validation-for="Turbidity"></span>
+    </div>
+    <div class="col-12">
+        <div class="live-preview" id="wq-preview" aria-live="polite"
+             data-max-tds="@WaterQualityAnalysis.MaxTdsOutlet" data-min-ph="@WaterQualityAnalysis.MinPh"
+             data-max-ph="@WaterQualityAnalysis.MaxPh" data-max-turb="@WaterQualityAnalysis.MaxTurbidity">
+            <div class="lp-item"><span class="lp-label">نسبة حجز الأملاح المتوقعة</span><span class="lp-value" data-lp-rejection>—</span></div>
+            <div class="lp-item"><span class="lp-label">تقييم المطابقة</span><span class="status status-muted" data-lp-status>أكمل القراءات</span></div>
+        </div>
+    </div>
+</div>

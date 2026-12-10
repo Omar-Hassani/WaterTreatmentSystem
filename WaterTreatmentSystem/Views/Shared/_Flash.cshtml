@@ -1,0 +1,29 @@
+@{
+    var success = TempData["Flash.Success"] as string;
+    var error = TempData["Flash.Error"] as string;
+}
+@if (success != null || error != null)
+{
+    <div class="toast-stack" aria-live="polite" aria-atomic="true">
+        @if (success != null)
+        {
+            <div class="toast t-success" role="status">
+                <div class="toast-body">
+                    <i class="bi bi-check-circle-fill t-icon"></i>
+                    <span class="flex-grow-1">@success</span>
+                    <button type="button" class="btn-close btn-sm" data-bs-dismiss="toast" aria-label="إغلاق"></button>
+                </div>
+            </div>
+        }
+        @if (error != null)
+        {
+            <div class="toast t-error" role="alert">
+                <div class="toast-body">
+                    <i class="bi bi-exclamation-octagon-fill t-icon"></i>
+                    <span class="flex-grow-1">@error</span>
+                    <button type="button" class="btn-close btn-sm" data-bs-dismiss="toast" aria-label="إغلاق"></button>
+                </div>
+            </div>
+        }
+    </div>
+}

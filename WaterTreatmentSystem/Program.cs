@@ -1,50 +1,129 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿using System.Globalization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
-using System.Globalization;
+using WaterTreatmentSystem.Authorization;
 using WaterTreatmentSystem.Data;
+using WaterTreatmentSystem.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. جلب نص الاتصال وتسجيل الـ DbContext ليعمل مع SQL Server
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+// إخفاء ترويسة "Server: Kestrel" حتى لا نكشف تقنية الخادم
+builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+// ───────────── قاعدة البيانات ─────────────
+// نص الاتصال لا يُخزَّن في appsettings.json؛ استخدم user-secrets في التطوير ومتغيرات البيئة في الإنتاج.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException(
+        "Connection string 'DefaultConnection' not found. Set it with: " +
+        "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"<connection string>\"");
 
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-// 2. تسجيل الـ Identity المطور (مع إضافة دعم الأدوار وتسهيل التحقق للتطوير)
-builder.Services.AddDefaultIdentity<IdentityUser>(options =>
-{
-    options.SignIn.RequireConfirmedAccount = false; // جعلناها false لتسجيل الدخول مباشرة دون تفعيل الإيميل محلياً
-    options.Password.RequireDigit = true;
-    options.Password.RequiredLength = 6;
-    options.Password.RequireNonAlphanumeric = false;
-    options.Password.RequireUppercase = false;
-})
-.AddRoles<IdentityRole>() // 🔥 قمنا بإضافة هذا السطر لتفعيل الصلاحيات (مدير / مهندس / فني)
-.AddEntityFrameworkStores<ApplicationDbContext>();
+builder.Services.Configure<AppOptions>(builder.Configuration.GetSection(AppOptions.Section));
 
-builder.Services.AddControllersWithViews();
+// إخراج الحروف العربية كما هي بدلاً من &#x...; (الرموز الخطرة < > & " ' تبقى مُرمّزة دائماً)
+builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o =>
+    o.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
+
+// ───────────── الهوية والحسابات ─────────────
+builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
+{
+    options.SignIn.RequireConfirmedAccount = false;
+    options.User.RequireUniqueEmail = true;
+    options.Stores.MaxLengthForKeys = 128; // مطابق لمخطط قاعدة البيانات الحالي (كان يضبطه AddDefaultIdentity)
+
+    options.Password.RequiredLength = 10;
+    options.Password.RequireDigit = true;
+    options.Password.RequireLowercase = true;
+    options.Password.RequireUppercase = false;
+    options.Password.RequireNonAlphanumeric = false;
+
+    // قفل الحساب بعد 5 محاولات فاشلة لمدة 15 دقيقة (حماية من التخمين)
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.AllowedForNewUsers = true;
+})
+.AddEntityFrameworkStores<ApplicationDbContext>()
+.AddDefaultTokenProviders()
+.AddErrorDescriber<ArabicIdentityErrorDescriber>();
+
+// عند تعطيل حساب أو تغيير صلاحياته يُطرد المستخدم خلال دقيقة واحدة كحد أقصى
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+    options.Cookie.Name = "wts.auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
+});
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = "wts.csrf";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+});
+
+// ───────────── الصلاحيات ─────────────
+builder.Services.AddAuthorizationBuilder()
+    // كل صفحة تتطلب تسجيل الدخول ما لم تُعلَّم صراحةً بـ [AllowAnonymous]
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    .AddPolicy(AppPolicies.ManagePlants, p => p.RequireRole(AppRoles.Admin))
+    .AddPolicy(AppPolicies.ManageUsers, p => p.RequireRole(AppRoles.Admin))
+    .AddPolicy(AppPolicies.EditRecords, p => p.RequireRole(AppRoles.Admin, AppRoles.Engineer))
+    .AddPolicy(AppPolicies.AddRecords, p => p.RequireRole(AppRoles.Admin, AppRoles.Engineer, AppRoles.Technician));
+
+// ───────────── الحد من معدل الطلبات (Brute-force) ─────────────
+var loginPermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPermitPerMinute", 10);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = loginPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
+builder.Services.AddControllersWithViews(options =>
+{
+    // التحقق من رمز CSRF على كل طلب POST/PUT/DELETE تلقائياً حتى لو نُسيت الخاصية على أحد الأفعال
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+});
 
 var app = builder.Build();
 
-//var supportedCultures = new[] {
-//    new CultureInfo("ar-SY"), // الليرة السورية ل.س
-//    new CultureInfo("en-US")  // الدولار الأمريكي $
-//};
+// ثقافة ثابتة لقراءة الأرقام العشرية والتواريخ بشكل موحّد مهما كانت لغة نظام الخادم
+var culture = new CultureInfo("en-US");
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(culture),
+    SupportedCultures = new[] { culture },
+    SupportedUICultures = new[] { culture }
+});
 
-//// 2. إعداد خيارات اختيار اللغة والعملة
-//app.UseRequestLocalization(new RequestLocalizationOptions
-//{
-//    DefaultRequestCulture = new RequestCulture("ar-SY"), // الثقافة الافتراضية عند أول دخول للموقع
-//    SupportedCultures = supportedCultures,
-//    SupportedUICultures = supportedCultures
-//});
-
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseMigrationsEndPoint();
@@ -55,18 +134,23 @@ else
     app.UseHsts();
 }
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseStatusCodePagesWithReExecute("/Home/StatusCode/{0}");
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
+app.UseRateLimiter();
 
-// 🔐 خطوة الأمان الحرجة: يجب التحقق من الهوية أولاً ثم الصلاحيات
-app.UseAuthentication(); // 🔥 قمنا بإضافة هذا السطر لكي يدرك السيرفر الحساب المسجل
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Plants}/{action=Index}/{id?}");
-app.MapRazorPages();
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+
+await DbInitializer.InitializeAsync(app.Services, app.Configuration, app.Logger);
 
 app.Run();
+
+public partial class Program { }

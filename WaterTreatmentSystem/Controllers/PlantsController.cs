@@ -1,342 +1,146 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Threading.Tasks;
+using WaterTreatmentSystem.Authorization;
 using WaterTreatmentSystem.Data;
 using WaterTreatmentSystem.Models;
 
 namespace WaterTreatmentSystem.Controllers
 {
-    public class PlantsController : Controller
+    public class PlantsController : AppController
     {
         private readonly ApplicationDbContext _context;
 
-        // حقن سياق قاعدة البيانات مباشرة في الكنترولر
-        public PlantsController(ApplicationDbContext context)
-        {
-            _context = context;
-        }
+        public PlantsController(ApplicationDbContext context) => _context = context;
 
-        // 1. عرض قائمة جميع المحطات (Index)
-        public async Task<IActionResult> Index()
+        // GET: /Plants?q=..&type=..&status=alert|ok
+        public async Task<IActionResult> Index(string? q, string? type, string? status)
         {
-            // جلب المحطات مع تضمين المكونات والتحاليل لحساب الإحصائيات في الواجهة
-            var plants = await _context.Plants
+            var query = _context.Plants
+                .AsNoTracking()
                 .Include(p => p.Components)
                 .Include(p => p.QualityAnalyses)
-                .ToListAsync();
+                .AsSplitQuery()
+                .AsQueryable();
 
-            return View(plants);
-        }
-
-        // 🎮 داخل ملف Controllers/PlantsController.cs
-
-        public async Task<IActionResult> Details(int? id)
-        {
-            if (id == null)
+            if (!string.IsNullOrWhiteSpace(q))
             {
-                return NotFound();
+                q = q.Trim();
+                if (q.Length > 100) q = q[..100];
+                query = query.Where(p => p.Name.Contains(q) || p.Location.Contains(q));
             }
 
-            // 🚀 الحركة الفنية الهامة: شحن كافة الجداول التابعة للمحطة في استعلام واحد متكامل
+            if (!string.IsNullOrWhiteSpace(type) && PlantTypes.All.Any(t => t.Value == type))
+                query = query.Where(p => p.PlantType == type);
+            else
+                type = null;
+
+            var plants = await query.OrderBy(p => p.Name).ToListAsync();
+
+            if (status is "alert" or "ok")
+            {
+                plants = plants.Where(p =>
+                {
+                    var latest = p.QualityAnalyses.OrderByDescending(a => a.AnalysisDate).FirstOrDefault();
+                    var hasAlert = (latest != null && !latest.IsCompliant) || p.Components.Any(c => c.NeedsUrgentReplacement);
+                    return status == "alert" ? hasAlert : !hasAlert;
+                }).ToList();
+            }
+            else
+            {
+                status = null;
+            }
+
+            return View(new PlantListViewModel
+            {
+                Plants = plants,
+                Search = q,
+                Type = type,
+                Status = status,
+                TotalCount = await _context.Plants.CountAsync()
+            });
+        }
+
+        // GET: /Plants/Details/5
+        public async Task<IActionResult> Details(int id)
+        {
             var plant = await _context.Plants
-                .Include(p => p.QualityAnalyses)   // شحن تحاليل جودة المياه
-                .Include(p => p.Components)        // شحن الفلاتر والمستهلكات
-                .Include(p => p.MaintenanceLogs)   // شحن سجلات الصيانة
-                .FirstOrDefaultAsync(m => m.Id == id);
+                .AsNoTracking()
+                .Include(p => p.QualityAnalyses)
+                .Include(p => p.Components)
+                .Include(p => p.MaintenanceLogs)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(p => p.Id == id);
 
-            if (plant == null)
-            {
-                return NotFound();
-            }
-
-            return View(plant);
+            return plant == null ? NotFound() : View(plant);
         }
 
-        // 3. صفحة إضافة محطة جديدة - GET
-        public IActionResult Create()
-        {
-            return View();
-        }
+        [Authorize(Policy = AppPolicies.ManagePlants)]
+        public IActionResult Create() => View(new Plant());
 
-        // 4. استقبال بيانات المحطة الجديدة وحفظها - POST
         [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Name,Location,Capacity,PlantType,InstallationDate")] Plant plant)
+        [Authorize(Policy = AppPolicies.ManagePlants)]
+        public async Task<IActionResult> Create([Bind("Name,Location,Capacity,PlantType,InstallationDate")] Plant plant)
         {
-            if (ModelState.IsValid)
-            {
-                _context.Add(plant);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
-            }
-            return View(plant);
+            if (!ModelState.IsValid) return View(plant);
+
+            _context.Plants.Add(plant);
+            await _context.SaveChangesAsync();
+            FlashSuccess($"تمت إضافة المحطة «{plant.Name}» بنجاح.");
+            return RedirectToAction(nameof(Details), new { id = plant.Id });
         }
 
-        // 5. صفحة تعديل محطة - GET
-        public async Task<IActionResult> Edit(int? id)
+        [Authorize(Policy = AppPolicies.ManagePlants)]
+        public async Task<IActionResult> Edit(int id)
         {
-            if (id == null) return NotFound();
+            var plant = await _context.Plants.FindAsync(id);
+            return plant == null ? NotFound() : View(plant);
+        }
 
+        [HttpPost]
+        [Authorize(Policy = AppPolicies.ManagePlants)]
+        public async Task<IActionResult> Edit(int id, IFormCollection _)
+        {
             var plant = await _context.Plants.FindAsync(id);
             if (plant == null) return NotFound();
 
-            return View(plant);
+            // تحديث الحقول المسموح بها فقط (حماية من Over-posting)
+            var updated = await TryUpdateModelAsync(plant, "",
+                p => p.Name, p => p.Location, p => p.Capacity, p => p.PlantType, p => p.InstallationDate);
+
+            if (!updated || !ModelState.IsValid) return View(plant);
+
+            await _context.SaveChangesAsync();
+            FlashSuccess("تم حفظ تعديلات المحطة.");
+            return RedirectToAction(nameof(Details), new { id });
         }
 
-        // 6. استقبال البيانات المعدلة وحفظها - POST
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Name,Location,Capacity,PlantType,InstallationDate")] Plant plant)
+        [Authorize(Policy = AppPolicies.ManagePlants)]
+        public async Task<IActionResult> Delete(int id)
         {
-            if (id != plant.Id) return NotFound();
-
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    _context.Update(plant);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!PlantExists(plant.Id)) return NotFound();
-                    else throw;
-                }
-                return RedirectToAction(nameof(Index));
-            }
-            return View(plant);
-        }
-
-        // 7. صفحة تأكيد الحذف - GET
-        public async Task<IActionResult> Delete(int? id)
-        {
-            if (id == null) return NotFound();
-
-            var plant = await _context.Plants
-                .FirstOrDefaultAsync(m => m.Id == id);
-
+            var plant = await _context.Plants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
             if (plant == null) return NotFound();
 
-            return View(plant);
+            return View(new PlantDeleteViewModel
+            {
+                Plant = plant,
+                AnalysesCount = await _context.WaterQualityAnalyses.CountAsync(a => a.PlantId == id),
+                ComponentsCount = await _context.PlantComponents.CountAsync(c => c.PlantId == id),
+                MaintenanceCount = await _context.MaintenanceLogs.CountAsync(m => m.PlantId == id)
+            });
         }
 
-        // 8. تنفيذ الحذف الفعلي - POST
         [HttpPost, ActionName("Delete")]
-        [ValidateAntiForgeryToken]
+        [Authorize(Policy = AppPolicies.ManagePlants)]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var plant = await _context.Plants.FindAsync(id);
-            if (plant != null)
-            {
-                _context.Plants.Remove(plant);
-                await _context.SaveChangesAsync();
-            }
+            if (plant == null) return NotFound();
+
+            _context.Plants.Remove(plant);
+            await _context.SaveChangesAsync();
+            FlashSuccess($"تم حذف المحطة «{plant.Name}» وجميع سجلاتها.");
             return RedirectToAction(nameof(Index));
-        }
-
-        private bool PlantExists(int id)
-        {
-            return _context.Plants.Any(e => e.Id == id);
-        }
-
-        // ➕ 1. شاشة ربط فلتر أو غشاء جديد بالمحطة (GET)
-        public async Task<IActionResult> CreateComponent(int plantId)
-        {
-            var plant = await _context.Plants.FindAsync(plantId);
-            if (plant == null)
-            {
-                return NotFound();
-            }
-
-            // تجهيز موديل فارغ وربطه بمعرف المحطة تلقائياً
-            var model = new PlantComponent
-            {
-                PlantId = plantId,
-                LastReplacementDate = DateTime.Today // وضع تاريخ اليوم كافتراضي لآخر تبديل
-            };
-
-            ViewBag.PlantName = plant.Name;
-            return View(model);
-        }
-
-        // 💾 2. استقبال بيانات الفلتر وحفظها (POST)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateComponent(PlantComponent component)
-        {
-            // إزالة كائن المحطة الملاحي من التحقق لضمان نجاح الـ Validation
-            ModelState.Remove("Plant");
-
-            if (ModelState.IsValid)
-            {
-                _context.PlantComponents.Add(component);
-                await _context.SaveChangesAsync();
-
-                // العودة مباشرة إلى لوحة تحكم المحطة (تبويب الفلاتر)
-                return RedirectToAction("Details", new { id = component.PlantId });
-            }
-
-            var plant = await _context.Plants.FindAsync(component.PlantId);
-            ViewBag.PlantName = plant?.Name;
-            return View(component);
-        }
-
-        // 📝 3. شاشة تعديل بيانات فلتر/مكون سابق (GET)
-        public async Task<IActionResult> EditComponent(int id)
-        {
-            var component = await _context.PlantComponents
-                .Include(c => c.Plant)
-                .FirstOrDefaultAsync(c => c.Id == id);
-
-            if (component == null) return NotFound();
-
-            ViewBag.PlantName = component.Plant?.Name;
-            return View(component);
-        }
-
-        // 💾 4. حفظ تعديلات الفلتر/المكون (POST)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditComponent(int id, PlantComponent component)
-        {
-            if (id != component.Id) return NotFound();
-
-            ModelState.Remove("Plant");
-
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    _context.Update(component);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!_context.PlantComponents.Any(e => e.Id == component.Id)) return NotFound();
-                    else throw;
-                }
-                return RedirectToAction("Details", new { id = component.PlantId });
-            }
-
-            var plant = await _context.Plants.FindAsync(component.PlantId);
-            ViewBag.PlantName = plant?.Name;
-            return View(component);
-        }
-
-        // ❌ 5. إجراء حذف المكون/الفلتر مباشرة (POST)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteComponent(int id)
-        {
-            var component = await _context.PlantComponents.FindAsync(id);
-            if (component == null) return NotFound();
-
-            int plantId = component.PlantId; // الاحتفاظ بالمعرف للعودة لنفس المحطة
-
-            _context.PlantComponents.Remove(component);
-            await _context.SaveChangesAsync();
-
-            return RedirectToAction("Details", new { id = plantId });
-        }
-
-        // ➕ 1. شاشة تدوين أمر صيانة جديد (GET)
-        public async Task<IActionResult> CreateMaintenance(int plantId)
-        {
-            var plant = await _context.Plants.FindAsync(plantId);
-            if (plant == null)
-            {
-                return NotFound();
-            }
-
-            var model = new MaintenanceLog
-            {
-                PlantId = plantId,
-                MaintenanceDate = DateTime.Today // وضع تاريخ اليوم كافتراضي
-            };
-
-            ViewBag.PlantName = plant.Name;
-            return View(model);
-        }
-
-        // 💾 2. استقبال بيانات الصيانة وحفظها (POST)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateMaintenance(MaintenanceLog log)
-        {
-            // إزالة كائن المحطة الملاحي من التحقق لضمان نجاح الـ Validation
-            ModelState.Remove("Plant");
-
-            if (ModelState.IsValid)
-            {
-                _context.MaintenanceLogs.Add(log);
-                await _context.SaveChangesAsync();
-
-                // العودة مباشرة إلى لوحة تحكم المحطة (تبويب الصيانة)
-                return RedirectToAction("Details", new { id = log.PlantId });
-            }
-
-            var plant = await _context.Plants.FindAsync(log.PlantId);
-            ViewBag.PlantName = plant?.Name;
-            return View(log);
-        }
-
-        // 📝 3. شاشة تعديل أمر صيانة سابق (GET)
-        public async Task<IActionResult> EditMaintenance(int id)
-        {
-            var log = await _context.MaintenanceLogs
-                .Include(l => l.Plant)
-                .FirstOrDefaultAsync(l => l.Id == id);
-
-            if (log == null) return NotFound();
-
-            ViewBag.PlantName = log.Plant?.Name;
-            return View(log);
-        }
-
-        // 💾 4. حفظ تعديلات أمر الصيانة (POST)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditMaintenance(int id, MaintenanceLog log)
-        {
-            if (id != log.Id) return NotFound();
-
-            ModelState.Remove("Plant");
-
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    _context.Update(log);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!_context.MaintenanceLogs.Any(e => e.Id == log.Id)) return NotFound();
-                    else throw;
-                }
-                // العودة إلى لوحة تحكم المحطة
-                return RedirectToAction("Details", "Plants", new { id = log.PlantId });
-            }
-
-            var plant = await _context.Plants.FindAsync(log.PlantId);
-            ViewBag.PlantName = plant?.Name;
-            return View(log);
-        }
-
-        // ❌ 5. إجراء حذف أمر الصيانة مباشرة (POST)
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteMaintenance(int id)
-        {
-            var log = await _context.MaintenanceLogs.FindAsync(id);
-            if (log == null) return NotFound();
-
-            int plantId = log.PlantId; // الاحتفاظ بالمعرف للعودة لنفس المحطة بعد الحذف
-
-            _context.MaintenanceLogs.Remove(log);
-            await _context.SaveChangesAsync();
-
-            return RedirectToAction("Details", "Plants", new { id = plantId });
         }
     }
 }

@@ -1,57 +1,122 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var section = controller switch
+    {
+        "Home" => "dashboard",
+        "Users" => "users",
+        "Account" => "account",
+        _ => "plants"
+    };
+    var email = User.Identity?.Name ?? "";
+    var role = AppRoles.All.FirstOrDefault(r => User.IsInRole(r));
+    var canManageUsers = (await Authz.AuthorizeAsync(User, AppPolicies.ManageUsers)).Succeeded;
+    var today = DateTime.Today.ToString("dddd، d MMMM yyyy", new System.Globalization.CultureInfo("ar-SY"));
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - WaterTreatmentSystem</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <meta name="color-scheme" content="light" />
+    <title>@ViewData["Title"] — نظام إدارة محطات المياه</title>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.rtl.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/WaterTreatmentSystem.styles.css" asp-append-version="true" />
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">WaterTreatmentSystem</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="plants" asp-action="Index">إدارة المحطات</a>
-                        </li>
-                     @*    <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li> *@
-                       @*  <li class="nav-item">
-                            <a href="?culture=ar-SY" class="btn btn-sm btn-outline-light">ل.س</a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="?culture=en-US" class="btn btn-sm btn-outline-light">USD ($)</a>
-                        </li> *@
+    <a class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-primary" href="#main">تخطَّ إلى المحتوى</a>
 
-                    </ul>
-                    <partial name="_LoginPartial" />
+    <aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-label="القائمة الرئيسية">
+        <div class="offcanvas-body">
+            <a class="sidebar-brand" asp-controller="Home" asp-action="Index">
+                <span class="brand-mark"><i class="bi bi-droplet-half"></i></span>
+                <span>
+                    <span class="brand-title d-block">محطات المعالجة</span>
+                    <span class="brand-sub d-block">نظام الإدارة والمراقبة</span>
+                </span>
+            </a>
+
+            <nav class="sidebar-nav">
+                <div class="sidebar-label">التشغيل</div>
+                <a class="sidebar-link @(section == "dashboard" ? "active" : "")" asp-controller="Home" asp-action="Index" aria-current="@(section == "dashboard" ? "page" : null)">
+                    <i class="bi bi-grid-1x2"></i> لوحة المعلومات
+                </a>
+                <a class="sidebar-link @(section == "plants" ? "active" : "")" asp-controller="Plants" asp-action="Index" aria-current="@(section == "plants" ? "page" : null)">
+                    <i class="bi bi-buildings"></i> المحطات
+                </a>
+
+                @if (canManageUsers)
+                {
+                    <div class="sidebar-label">الإدارة</div>
+                    <a class="sidebar-link @(section == "users" ? "active" : "")" asp-controller="Users" asp-action="Index" aria-current="@(section == "users" ? "page" : null)">
+                        <i class="bi bi-people"></i> المستخدمون والصلاحيات
+                    </a>
+                }
+
+                <div class="sidebar-label">الحساب</div>
+                <a class="sidebar-link @(section == "account" ? "active" : "")" asp-controller="Account" asp-action="ChangePassword">
+                    <i class="bi bi-key"></i> تغيير كلمة المرور
+                </a>
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="sidebar-link"><i class="bi bi-box-arrow-left"></i> تسجيل الخروج</button>
+                </form>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-chip">
+                    <span class="avatar" aria-hidden="true">@(email.Length > 0 ? email[..1] : "?")</span>
+                    <div class="min-w-0">
+                        <div class="email" title="@email">@email</div>
+                        <div class="role">@AppRoles.DisplayName(role)</div>
+                    </div>
                 </div>
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+        </div>
+    </aside>
+
+    <div class="app-main">
+        <header class="app-topbar">
+            <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="فتح القائمة">
+                <i class="bi bi-list fs-4"></i>
+            </button>
+            <span class="topbar-date"><i class="bi bi-calendar3 me-1"></i> @today</span>
+            <div class="ms-auto d-flex align-items-center gap-2">
+                <span class="status status-info no-dot d-none d-sm-inline-flex"><i class="bi bi-shield-lock"></i> @AppRoles.DisplayName(role)</span>
+            </div>
+        </header>
+
+        <main id="main" class="app-content" role="main">
             @RenderBody()
         </main>
+
+        <footer class="app-footer">
+            © @DateTime.Today.Year نظام إدارة محطات معالجة وتحلية المياه
+        </footer>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - WaterTreatmentSystem - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <partial name="_Flash" />
+
+    <!-- نافذة التأكيد الموحّدة (تُستدعى عبر data-confirm) -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body p-4 text-center">
+                    <div class="modal-icon tone-danger mx-auto"><i class="bi bi-exclamation-triangle"></i></div>
+                    <h2 class="h5 mb-2" id="confirmModalTitle" data-confirm-title>تأكيد العملية</h2>
+                    <p class="text-muted mb-0" data-confirm-message></p>
+                </div>
+                <div class="modal-footer justify-content-center border-0 pt-0 pb-4 gap-2">
+                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="button" class="btn btn-danger px-4" data-confirm-ok>نعم، احذف</button>
+                </div>
+            </div>
         </div>
-    </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+    </div>
+
+    <script src="~/lib/jquery/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/site.js" asp-append-version="true"></script>
 </body>
 </html>

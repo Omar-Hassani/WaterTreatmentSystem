@@ -1,0 +1,27 @@
+@model MaintenanceLog
+<partial name="_FormErrors" />
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="MaintenanceDate" class="form-label"></label>
+        <input asp-for="MaintenanceDate" class="form-control" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+        <span asp-validation-for="MaintenanceDate"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Cost" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="Cost" value="@(Model.Id == 0 && Model.Cost == 0 && !ViewData.ModelState.ContainsKey("Cost") ? "" : Model.Cost.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" class="form-control" type="number" lang="en" step="0.01" min="0" inputmode="decimal" placeholder="0" />
+            <span class="input-group-text">@AppOpts.Value.CurrencySymbol</span>
+        </div>
+        <span asp-validation-for="Cost"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="TechnicianName" class="form-label"></label>
+        <input asp-for="TechnicianName" class="form-control" placeholder="اسم منفّذ الصيانة أو الجهة الخارجية" />
+        <span asp-validation-for="TechnicianName"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="4" maxlength="2000" placeholder="مثال: غسيل كيميائي للأغشية بحمض الستريك، تبديل فيوزات لوحة التحكم، تنظيف الفلتر الرملي..."></textarea>
+        <span asp-validation-for="Description"></span>
+    </div>
+</div>

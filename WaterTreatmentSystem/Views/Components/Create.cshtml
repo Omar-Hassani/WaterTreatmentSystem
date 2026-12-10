@@ -1,0 +1,33 @@
+@model PlantComponent
+@{
+    ViewData["Title"] = "ربط فلتر / جزء مستهلك";
+    var isEdit = "Create" == "Edit";
+}
+<nav aria-label="مسار التنقل">
+    <ol class="breadcrumb justify-content-center">
+        <li class="breadcrumb-item"><a asp-controller="Plants" asp-action="Index">المحطات</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Plants" asp-action="Details" asp-route-id="@Model.PlantId" asp-fragment="components">@ViewBag.PlantName</a></li>
+        <li class="breadcrumb-item active" aria-current="page">ربط فلتر / جزء مستهلك</li>
+    </ol>
+</nav>
+<div class="card form-card">
+    <div class="form-head">
+        <div class="kpi-icon tone-warning"><i class="bi bi-funnel"></i></div>
+        <div>
+            <h1>ربط فلتر / جزء مستهلك</h1>
+            <p>سيتم تتبّع صلاحيته تلقائياً في المحطة: <strong class="text-body">@ViewBag.PlantName</strong></p>
+        </div>
+    </div>
+    <form asp-action="Create" asp-route-id="@(isEdit ? Model.Id.ToString() : null)" method="post" novalidate>
+        @if (!isEdit)
+        {
+            <input type="hidden" asp-for="PlantId" />
+        }
+        <div class="card-body"><partial name="_Fields" /></div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary px-4" data-loading="جارٍ الحفظ..."><i class="bi bi-check2"></i> ربط وتفعيل التتبع</button>
+            <a asp-controller="Plants" asp-action="Details" asp-route-id="@Model.PlantId" asp-fragment="components" class="btn btn-light">إلغاء</a>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

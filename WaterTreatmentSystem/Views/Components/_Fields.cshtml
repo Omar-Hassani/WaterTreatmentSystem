@@ -1,0 +1,32 @@
+@model PlantComponent
+<partial name="_FormErrors" />
+<div class="row g-3">
+    <div class="col-12">
+        <label asp-for="ComponentName" class="form-label"></label>
+        <input asp-for="ComponentName" class="form-control" placeholder="مثال: فلتر قطني 5 ميكرون، أغشية RO..." list="component-suggestions" autocomplete="off" />
+        <datalist id="component-suggestions">
+            <option value="فلتر قطني 5 ميكرون"></option>
+            <option value="فلتر قطني 1 ميكرون"></option>
+            <option value="فلتر كربون منشّط"></option>
+            <option value="فلتر رملي"></option>
+            <option value="أغشية RO رئيسية"></option>
+            <option value="أغشية UF"></option>
+            <option value="مصباح تعقيم UV"></option>
+        </datalist>
+        <span asp-validation-for="ComponentName"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="LifetimeDays" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="LifetimeDays" value="@(Model.LifetimeDays == 0 ? "" : Model.LifetimeDays.ToString())" class="form-control" type="number" lang="en" min="1" max="7300" inputmode="numeric" placeholder="90" />
+            <span class="input-group-text">يوم</span>
+        </div>
+        <div class="form-text">مثال: 90 يوماً للفلتر القطني، 730 يوماً للأغشية.</div>
+        <span asp-validation-for="LifetimeDays"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="LastReplacementDate" class="form-label"></label>
+        <input asp-for="LastReplacementDate" class="form-control" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+        <span asp-validation-for="LastReplacementDate"></span>
+    </div>
+</div>

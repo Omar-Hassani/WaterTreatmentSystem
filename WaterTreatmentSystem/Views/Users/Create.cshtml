@@ -1,0 +1,52 @@
+@model CreateUserViewModel
+@{
+    ViewData["Title"] = "مستخدم جديد";
+}
+<nav aria-label="مسار التنقل">
+    <ol class="breadcrumb justify-content-center">
+        <li class="breadcrumb-item"><a asp-action="Index">المستخدمون</a></li>
+        <li class="breadcrumb-item active" aria-current="page">مستخدم جديد</li>
+    </ol>
+</nav>
+<div class="card form-card">
+    <div class="form-head">
+        <div class="kpi-icon tone-primary"><i class="bi bi-person-plus"></i></div>
+        <div>
+            <h1>إنشاء حساب مستخدم</h1>
+            <p>سلّم كلمة المرور المبدئية للمستخدم بشكل آمن، ويمكنه تغييرها من حسابه بعد الدخول.</p>
+        </div>
+    </div>
+    <form asp-action="Create" method="post" novalidate>
+        <div class="card-body">
+            <partial name="_FormErrors" />
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" dir="ltr" autocomplete="off" placeholder="name@example.com" />
+                    <span asp-validation-for="Email"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Role" class="form-label"></label>
+                    <select asp-for="Role" class="form-select">
+                        @foreach (var r in AppRoles.All)
+                        {
+                            <option value="@r">@AppRoles.DisplayName(r)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Role"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" dir="ltr" autocomplete="new-password" />
+                    <div class="form-text">10 أحرف على الأقل، رقم وحرف إنجليزي صغير.</div>
+                    <span asp-validation-for="Password"></span>
+                </div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary px-4" data-loading="جارٍ الإنشاء..."><i class="bi bi-check2"></i> إنشاء الحساب</button>
+            <a asp-action="Index" class="btn btn-light">إلغاء</a>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

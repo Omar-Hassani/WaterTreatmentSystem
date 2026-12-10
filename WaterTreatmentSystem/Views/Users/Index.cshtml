@@ -1,0 +1,128 @@
+@model List<UserListItem>
+@{
+    ViewData["Title"] = "المستخدمون والصلاحيات";
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">المستخدمون والصلاحيات</h1>
+        <p class="page-subtitle">التسجيل العام مغلق؛ أنشئ حسابات الفريق من هنا وحدد صلاحية كل مستخدم.</p>
+    </div>
+    <div class="page-actions">
+        <a asp-action="Create" class="btn btn-primary"><i class="bi bi-person-plus"></i> مستخدم جديد</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card kpi"><div class="kpi-icon tone-primary"><i class="bi bi-person-gear"></i></div>
+            <div><div class="kpi-label">مدير النظام</div><div class="kpi-meta">كل الصلاحيات: المحطات، السجلات، والمستخدمون.</div></div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="card kpi"><div class="kpi-icon tone-info"><i class="bi bi-person-workspace"></i></div>
+            <div><div class="kpi-label">مهندس</div><div class="kpi-meta">إضافة وتعديل وحذف التحاليل والفلاتر وأوامر الصيانة.</div></div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="card kpi"><div class="kpi-icon tone-muted"><i class="bi bi-person-badge"></i></div>
+            <div><div class="kpi-label">فني</div><div class="kpi-meta">عرض البيانات، تسجيل عينات وأوامر صيانة وتبديل الفلاتر.</div></div></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-x table-hover">
+            <thead>
+                <tr>
+                    <th>المستخدم</th>
+                    <th>الصلاحية</th>
+                    <th>الحالة</th>
+                    <th><span class="visually-hidden">إجراءات</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="avatar tone-primary">@(u.Email.Length > 0 ? u.Email[..1] : "?")</span>
+                                <span class="cell-strong" dir="ltr">@u.Email</span>
+                                @if (u.IsCurrentUser) { <span class="status status-info no-dot">أنت</span> }
+                            </div>
+                        </td>
+                        <td>
+                            @if (u.IsCurrentUser)
+                            {
+                                <span>@AppRoles.DisplayName(u.Role)</span>
+                            }
+                            else
+                            {
+                                <form asp-action="ChangeRole" asp-route-id="@u.Id" method="post">
+                                    <select name="role" class="form-select form-select-sm w-auto" data-autosubmit aria-label="صلاحية @u.Email">
+                                        @foreach (var r in AppRoles.All)
+                                        {
+                                            <option value="@r" selected="@(u.Role == r)">@AppRoles.DisplayName(r)</option>
+                                        }
+                                    </select>
+                                </form>
+                            }
+                        </td>
+                        <td>
+                            @if (u.IsLockedOut)
+                            {
+                                <span class="status status-danger">معطّل / مقفل</span>
+                            }
+                            else
+                            {
+                                <span class="status status-ok">نشط</span>
+                            }
+                        </td>
+                        <td>
+                            @if (!u.IsCurrentUser)
+                            {
+                                <div class="table-actions">
+                                    <button type="button" class="btn btn-icon" title="تعيين كلمة مرور جديدة" aria-label="تعيين كلمة مرور لـ @u.Email"
+                                            data-bs-toggle="modal" data-bs-target="#resetPasswordModal" data-user-id="@u.Id" data-user-email="@u.Email">
+                                        <i class="bi bi-key"></i>
+                                    </button>
+                                    <form asp-action="ToggleLock" asp-route-id="@u.Id" method="post"
+                                          data-confirm="@(u.IsLockedOut ? $"سيتم تفعيل حساب {u.Email} والسماح له بالدخول." : $"سيتم تعطيل حساب {u.Email} وطرده من جلساته المفتوحة.")"
+                                          data-confirm-title="@(u.IsLockedOut ? "تفعيل الحساب" : "تعطيل الحساب")" data-confirm-ok="تأكيد">
+                                        <button type="submit" class="btn btn-icon" title="@(u.IsLockedOut ? "تفعيل" : "تعطيل")" aria-label="@(u.IsLockedOut ? "تفعيل" : "تعطيل") @u.Email">
+                                            <i class="bi @(u.IsLockedOut ? "bi-unlock" : "bi-slash-circle")"></i>
+                                        </button>
+                                    </form>
+                                    <form asp-action="Delete" asp-route-id="@u.Id" method="post"
+                                          data-confirm="سيتم حذف حساب @u.Email نهائياً." data-confirm-title="حذف المستخدم">
+                                        <button type="submit" class="btn btn-icon danger" title="حذف" aria-label="حذف @u.Email"><i class="bi bi-trash3"></i></button>
+                                    </form>
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" asp-action="ResetPassword" method="post">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="resetPasswordTitle">تعيين كلمة مرور جديدة</h2>
+                <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="id" />
+                <p class="text-muted small">للمستخدم: <strong dir="ltr" data-user-email></strong></p>
+                <label for="newPassword" class="form-label">كلمة المرور الجديدة</label>
+                <input type="password" id="newPassword" name="newPassword" class="form-control" dir="ltr" autocomplete="new-password" required minlength="10" maxlength="128" />
+                <div class="form-text">10 أحرف على الأقل وتحتوي على رقم وحرف إنجليزي صغير. سيتم إنهاء جلسات المستخدم الحالية.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button>
+                <button type="submit" class="btn btn-primary">حفظ كلمة المرور</button>
+            </div>
+        </form>
+    </div>
+</div>

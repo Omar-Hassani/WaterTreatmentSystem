@@ -17,7 +17,7 @@ namespace WaterTreatmentSystem.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "7.0.10")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -237,7 +237,8 @@ namespace WaterTreatmentSystem.Data.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<DateTime>("MaintenanceDate")
                         .HasColumnType("datetime2");
@@ -247,11 +248,12 @@ namespace WaterTreatmentSystem.Data.Migrations
 
                     b.Property<string>("TechnicianName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PlantId");
+                    b.HasIndex("PlantId", "MaintenanceDate");
 
                     b.ToTable("MaintenanceLogs");
                 });
@@ -272,7 +274,8 @@ namespace WaterTreatmentSystem.Data.Migrations
 
                     b.Property<string>("Location")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -281,7 +284,8 @@ namespace WaterTreatmentSystem.Data.Migrations
 
                     b.Property<string>("PlantType")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
@@ -345,7 +349,7 @@ namespace WaterTreatmentSystem.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PlantId");
+                    b.HasIndex("PlantId", "AnalysisDate");
 
                     b.ToTable("WaterQualityAnalyses");
                 });

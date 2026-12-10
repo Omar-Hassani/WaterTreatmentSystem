@@ -1,0 +1,29 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "تسجيل الدخول";
+    Layout = "_AuthLayout";
+}
+<h1 class="h3 mb-1">تسجيل الدخول</h1>
+<p class="text-muted mb-4">أدخل بيانات حسابك للوصول إلى لوحة التحكم.</p>
+
+<form asp-action="Login" method="post" novalidate>
+    <input type="hidden" asp-for="ReturnUrl" />
+    <partial name="_FormErrors" />
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" autocomplete="username" dir="ltr" autofocus placeholder="name@example.com" />
+        <span asp-validation-for="Email"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label"></label>
+        <input asp-for="Password" class="form-control" autocomplete="current-password" dir="ltr" />
+        <span asp-validation-for="Password"></span>
+    </div>
+    <div class="form-check mb-4">
+        <input asp-for="RememberMe" class="form-check-input" />
+        <label asp-for="RememberMe" class="form-check-label"></label>
+    </div>
+    <button type="submit" class="btn btn-primary w-100 py-2" data-loading="جارٍ التحقق..."><i class="bi bi-box-arrow-in-left"></i> دخول</button>
+</form>
+<p class="text-muted small mt-4 mb-0"><i class="bi bi-info-circle"></i> لا تملك حساباً؟ تواصل مع مدير النظام لإنشاء حساب لك.</p>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

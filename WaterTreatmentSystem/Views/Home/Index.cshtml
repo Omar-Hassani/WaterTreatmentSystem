@@ -1,8 +1,218 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@model DashboardViewModel
+@{
+    ViewData["Title"] = "لوحة المعلومات";
+    var canManagePlants = (await Authz.AuthorizeAsync(User, AppPolicies.ManagePlants)).Succeeded;
+    var currency = AppOpts.Value.CurrencySymbol;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://docs.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">لوحة المعلومات</h1>
+        <p class="page-subtitle">نظرة شاملة على حالة جميع المحطات، جودة المياه، والصيانة المستحقة.</p>
+    </div>
+    <div class="page-actions">
+        <a asp-controller="Plants" asp-action="Index" class="btn btn-light"><i class="bi bi-buildings"></i> كل المحطات</a>
+        @if (canManagePlants)
+        {
+            <a asp-controller="Plants" asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة محطة</a>
+        }
+    </div>
+</div>
+
+@if (Model.PlantCount == 0)
+{
+    <div class="card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-droplet"></i></div>
+            <h3>لا توجد محطات مسجلة بعد</h3>
+            <p>ابدأ بإضافة أول محطة معالجة لبدء تسجيل التحاليل المخبرية وتتبّع الفلاتر والصيانة.</p>
+            @if (canManagePlants)
+            {
+                <a asp-controller="Plants" asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> إضافة أول محطة</a>
+            }
+        </div>
+    </div>
+    return;
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="card kpi">
+            <div class="kpi-icon tone-primary"><i class="bi bi-buildings"></i></div>
+            <div>
+                <div class="kpi-label">المحطات المسجلة</div>
+                <div class="kpi-value">@Model.PlantCount</div>
+                <div class="kpi-meta">إجمالي الطاقة <span class="num">@Model.TotalCapacity.ToString("N0")</span> م³/يوم</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card kpi">
+            <div class="kpi-icon @(Model.CompliantPlants == Model.PlantsWithAnalysis ? "tone-success" : "tone-danger")"><i class="bi bi-shield-check"></i></div>
+            <div>
+                <div class="kpi-label">مطابقة جودة المياه</div>
+                <div class="kpi-value">@(Model.PlantsWithAnalysis == 0 ? "—" : Model.CompliancePercent + "%")</div>
+                <div class="kpi-meta">@Model.CompliantPlants من @Model.PlantsWithAnalysis محطة حسب آخر تحليل</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card kpi">
+            <div class="kpi-icon @(Model.OverdueComponents > 0 ? "tone-danger" : Model.DueSoonComponents > 0 ? "tone-warning" : "tone-success")"><i class="bi bi-funnel"></i></div>
+            <div>
+                <div class="kpi-label">فلاتر وأغشية منتهية الصلاحية</div>
+                <div class="kpi-value">@Model.OverdueComponents</div>
+                <div class="kpi-meta">و @Model.DueSoonComponents تستحق التبديل خلال @AppOpts.Value.ComponentWarningDays يوماً</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card kpi">
+            <div class="kpi-icon tone-info"><i class="bi bi-cash-coin"></i></div>
+            <div>
+                <div class="kpi-label">تكاليف صيانة الشهر الحالي</div>
+                <div class="kpi-value">@Model.MaintenanceCostThisMonth.ToString("N0") <small>@currency</small></div>
+                <div class="kpi-meta">@Model.MaintenanceCountThisMonth أمر صيانة منفّذ</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header">
+                <h2 class="card-title"><i class="bi bi-bell"></i> تنبيهات تحتاج إجراء</h2>
+                @if (Model.Alerts.Count > 0)
+                {
+                    <span class="status status-danger">@Model.Alerts.Count</span>
+                }
+            </div>
+            @if (Model.Alerts.Count == 0)
+            {
+                <div class="all-clear">
+                    <div class="kpi-icon tone-success"><i class="bi bi-check2-circle"></i></div>
+                    <div>
+                        <div class="fw-semibold">كل شيء على ما يرام</div>
+                        <div class="text-muted small">لا توجد مخالفات في الجودة ولا فلاتر مستحقة التبديل.</div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <ul class="alert-list">
+                    @foreach (var a in Model.Alerts.Take(8))
+                    {
+                        <li>
+                            <a class="alert-item" asp-controller="Plants" asp-action="Details" asp-route-id="@a.PlantId" asp-fragment="@a.Fragment">
+                                <span class="ai-icon @(a.Severity == AlertSeverity.Danger ? "tone-danger" : "tone-warning")"><i class="bi @a.Icon"></i></span>
+                                <span>
+                                    <span class="ai-title d-block">@a.Title</span>
+                                    <span class="ai-detail d-block">@a.Detail</span>
+                                </span>
+                                <i class="bi bi-chevron-left ai-go"></i>
+                            </a>
+                        </li>
+                    }
+                </ul>
+                @if (Model.Alerts.Count > 8)
+                {
+                    <div class="card-footer bg-transparent text-center small">
+                        <a asp-controller="Plants" asp-action="Index" asp-route-status="alert">عرض كل المحطات التي فيها تنبيهات (@Model.Alerts.Count)</a>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header">
+                <h2 class="card-title"><i class="bi bi-clipboard2-pulse"></i> أحدث التحاليل المخبرية</h2>
+                @if (Model.AverageRejection.HasValue)
+                {
+                    <span class="text-muted small">متوسط حجز الأملاح: <strong class="text-body num iso">@Model.AverageRejection%</strong></span>
+                }
+            </div>
+            @if (Model.RecentAnalyses.Count == 0)
+            {
+                <div class="empty-state py-4"><p class="mb-0">لم تُسجَّل أي تحاليل بعد.</p></div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-x table-hover">
+                        <thead>
+                            <tr>
+                                <th>المحطة</th>
+                                <th>التاريخ</th>
+                                <th>TDS الناتج</th>
+                                <th>الحجز</th>
+                                <th>الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in Model.RecentAnalyses)
+                            {
+                                <tr>
+                                    <td class="cell-strong text-nowrap"><a class="text-reset" asp-controller="Plants" asp-action="Details" asp-route-id="@a.PlantId" asp-fragment="quality">@a.Plant?.Name</a></td>
+                                    <td class="num text-nowrap">@a.AnalysisDate.ToString("yyyy/MM/dd HH:mm")</td>
+                                    <td class="num @(a.TdsOk ? "" : "val-bad")">@a.TdsOutlet.ToString("0.#") ppm</td>
+                                    <td class="num">@a.SaltRejectionRate%</td>
+                                    <td>
+                                        @if (a.IsCompliant)
+                                        {
+                                            <span class="status status-ok">مطابق</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="status status-danger">مخالف</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title"><i class="bi bi-wrench-adjustable"></i> آخر أعمال الصيانة</h2>
+    </div>
+    @if (Model.RecentMaintenance.Count == 0)
+    {
+        <div class="empty-state py-4"><p class="mb-0">لا توجد أعمال صيانة مسجلة.</p></div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-x table-hover">
+                <thead>
+                    <tr>
+                        <th>التاريخ</th>
+                        <th>المحطة</th>
+                        <th>العمل المنفّذ</th>
+                        <th>المسؤول</th>
+                        <th>التكلفة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.RecentMaintenance)
+                    {
+                        <tr>
+                            <td class="num text-nowrap">@m.MaintenanceDate.ToString("yyyy/MM/dd")</td>
+                            <td class="cell-strong text-nowrap"><a class="text-reset" asp-controller="Plants" asp-action="Details" asp-route-id="@m.PlantId" asp-fragment="maintenance">@m.Plant?.Name</a></td>
+                            <td class="cell-desc">@m.Description</td>
+                            <td class="text-nowrap">@m.TechnicianName</td>
+                            <td class="num text-nowrap">@m.Cost.ToString("N0") @currency</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </div>

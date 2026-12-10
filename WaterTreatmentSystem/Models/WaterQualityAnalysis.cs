@@ -1,31 +1,37 @@
-﻿using System;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace WaterTreatmentSystem.Models
 {
-    public class WaterQualityAnalysis
+    public class WaterQualityAnalysis : IValidatableObject
     {
+        // حدود معايير مياه الشرب المستخدمة في تقييم المطابقة
+        public const double MaxTdsOutlet = 500;
+        public const double MinPh = 6.5;
+        public const double MaxPh = 8.5;
+        public const double MaxTurbidity = 1.0;
+
         [Key]
         public int Id { get; set; }
 
-        [Required]
         [Display(Name = "المحطة")]
         public int PlantId { get; set; }
 
-        [ForeignKey("PlantId")]
+        [ForeignKey(nameof(PlantId))]
         public virtual Plant? Plant { get; set; }
 
         [Required(ErrorMessage = "تاريخ التحليل مطلوب")]
-        [Display(Name = "تاريخ وساعة الفحص")]
+        [Display(Name = "تاريخ ووقت الفحص")]
         public DateTime AnalysisDate { get; set; } = DateTime.Now;
 
         [Required(ErrorMessage = "نسبة أملاح المياه الخام مطلوبة")]
-        [Display(Name = "أملاح المياه الداخلة (TDS Inlet - ppm)")]
+        [Display(Name = "ملوحة مياه الدخول (TDS Inlet)")]
+        [Range(0, 100000, ErrorMessage = "القيمة يجب أن تكون بين {1} و {2} ppm")]
         public double TdsInlet { get; set; }
 
         [Required(ErrorMessage = "نسبة أملاح المياه المنتجة مطلوبة")]
-        [Display(Name = "أملاح المياه المنتجة (TDS Outlet - ppm)")]
+        [Display(Name = "ملوحة المياه المنتجة (TDS Outlet)")]
+        [Range(0, 100000, ErrorMessage = "القيمة يجب أن تكون بين {1} و {2} ppm")]
         public double TdsOutlet { get; set; }
 
         [Required(ErrorMessage = "درجة الحموضة مطلوبة")]
@@ -34,10 +40,11 @@ namespace WaterTreatmentSystem.Models
         public double Ph { get; set; }
 
         [Required(ErrorMessage = "درجة العكارة مطلوبة")]
-        [Display(Name = "العكارة (Turbidity - NTU)")]
+        [Display(Name = "العكارة (Turbidity)")]
+        [Range(0, 4000, ErrorMessage = "العكارة يجب أن تكون بين {1} و {2} NTU")]
         public double Turbidity { get; set; }
 
-        // 🧠 خاصية ذكية برمجياً: حساب كفاءة إزالة الأملاح (Salt Rejection Rate %) تلقائياً
+        /// <summary>نسبة حجز الأملاح % = ((الداخل - الخارج) / الداخل) × 100</summary>
         [NotMapped]
         [Display(Name = "نسبة حجز الأملاح")]
         public double SaltRejectionRate
@@ -45,22 +52,24 @@ namespace WaterTreatmentSystem.Models
             get
             {
                 if (TdsInlet <= 0) return 0;
-                // المعادلة الهندسية: ((الملح الداخل - الملح الخارج) / الملح الداخل) * 100
-                var rejection = ((TdsInlet - TdsOutlet) / TdsInlet) * 100;
-                return Math.Round(rejection, 2);
+                return Math.Round((TdsInlet - TdsOutlet) / TdsInlet * 100, 2);
             }
         }
 
-        // 🧠 خاصية ذكية برمجياً: التحقق التلقائي من مطابقة العينة للمواصفات القياسية (ISO 9001 / معايير مياه الشرب)
+        [NotMapped] public bool TdsOk => TdsOutlet <= MaxTdsOutlet;
+        [NotMapped] public bool PhOk => Ph >= MinPh && Ph <= MaxPh;
+        [NotMapped] public bool TurbidityOk => Turbidity <= MaxTurbidity;
+
+        /// <summary>مطابقة العينة لمعايير مياه الشرب (TDS ≤ 500، pH بين 6.5 و 8.5، عكارة ≤ 1 NTU).</summary>
         [NotMapped]
         [Display(Name = "حالة المطابقة للمواصفات")]
-        public bool IsCompliant
+        public bool IsCompliant => TdsOk && PhOk && TurbidityOk;
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            get
-            {
-                // المعايير القياسية: الأملاح المنتجة أقل من 500، الـ pH بين 6.5 و 8.5، العكارة أقل من 1 NTU
-                return TdsOutlet <= 500 && Ph >= 6.5 && Ph <= 8.5 && Turbidity <= 1.0;
-            }
+            // نسمح بفارق يوم واحد لتجنّب مشاكل اختلاف المنطقة الزمنية بين المتصفح والخادم
+            if (AnalysisDate > DateTime.Now.AddDays(1))
+                yield return new ValidationResult("تاريخ التحليل لا يمكن أن يكون في المستقبل", new[] { nameof(AnalysisDate) });
         }
     }
 }

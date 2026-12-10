@@ -1,0 +1,38 @@
+@model Plant
+<partial name="_FormErrors" />
+<div class="row g-3">
+    <div class="col-12">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" placeholder="مثال: محطة التحلية الشمالية" autocomplete="off" />
+        <span asp-validation-for="Name"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Location" class="form-label"></label>
+        <input asp-for="Location" class="form-control" placeholder="المدينة، المنطقة أو رقم البلوك" />
+        <span asp-validation-for="Location"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Capacity" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="Capacity" value="@(Model.Capacity == 0 ? "" : Model.Capacity.ToString(System.Globalization.CultureInfo.InvariantCulture))" class="form-control" type="number" lang="en" step="any" min="1" max="1000000" inputmode="decimal" placeholder="500" />
+            <span class="input-group-text">م³/يوم</span>
+        </div>
+        <span asp-validation-for="Capacity"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="PlantType" class="form-label"></label>
+        <select asp-for="PlantType" class="form-select">
+            <option value="">اختر التقنية المستخدمة...</option>
+            @foreach (var t in PlantTypes.All)
+            {
+                <option value="@t.Value">@t.Label</option>
+            }
+        </select>
+        <span asp-validation-for="PlantType"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="InstallationDate" class="form-label"></label>
+        <input asp-for="InstallationDate" class="form-control" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+        <span asp-validation-for="InstallationDate"></span>
+    </div>
+</div>

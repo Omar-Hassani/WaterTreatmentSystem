@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>@ViewData["Title"] — نظام إدارة محطات المياه</title>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.rtl.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="auth-shell">
+        <section class="auth-form-side">
+            <div class="auth-form">
+                <div class="auth-brand">
+                    <span class="brand-mark"><i class="bi bi-droplet-half"></i></span>
+                    <span>
+                        <span class="brand-title d-block">محطات المعالجة</span>
+                        <span class="brand-sub d-block">نظام الإدارة والمراقبة</span>
+                    </span>
+                </div>
+                @RenderBody()
+            </div>
+        </section>
+        <section class="auth-visual" aria-hidden="true">
+            <h2>مراقبة جودة المياه وصيانة المحطات من مكان واحد</h2>
+            <p>تابع نتائج التحاليل المخبرية، وصلاحية الأغشية والفلاتر، وسجل الصيانة لكل محطة مع تنبيهات فورية عند أي خلل.</p>
+            <div class="auth-features">
+                <div class="auth-feature"><i class="bi bi-clipboard2-pulse"></i>تحاليل TDS وpH والعكارة مع تقييم المطابقة</div>
+                <div class="auth-feature"><i class="bi bi-hourglass-split"></i>تتبّع أعمار الفلاتر والأغشية تلقائياً</div>
+                <div class="auth-feature"><i class="bi bi-shield-check"></i>صلاحيات حسب الدور: مدير، مهندس، فني</div>
+            </div>
+        </section>
+    </div>
+
+    <script src="~/lib/jquery/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

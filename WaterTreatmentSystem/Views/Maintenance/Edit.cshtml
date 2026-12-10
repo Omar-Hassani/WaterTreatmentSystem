@@ -1,0 +1,33 @@
+@model MaintenanceLog
+@{
+    ViewData["Title"] = "تعديل أمر صيانة";
+    var isEdit = "Edit" == "Edit";
+}
+<nav aria-label="مسار التنقل">
+    <ol class="breadcrumb justify-content-center">
+        <li class="breadcrumb-item"><a asp-controller="Plants" asp-action="Index">المحطات</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Plants" asp-action="Details" asp-route-id="@Model.PlantId" asp-fragment="maintenance">@ViewBag.PlantName</a></li>
+        <li class="breadcrumb-item active" aria-current="page">تعديل أمر صيانة</li>
+    </ol>
+</nav>
+<div class="card form-card">
+    <div class="form-head">
+        <div class="kpi-icon tone-info"><i class="bi bi-pencil-square"></i></div>
+        <div>
+            <h1>تعديل أمر صيانة</h1>
+            <p>المحطة: <strong class="text-body">@ViewBag.PlantName</strong></p>
+        </div>
+    </div>
+    <form asp-action="Edit" asp-route-id="@(isEdit ? Model.Id.ToString() : null)" method="post" novalidate>
+        @if (!isEdit)
+        {
+            <input type="hidden" asp-for="PlantId" />
+        }
+        <div class="card-body"><partial name="_Fields" /></div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary px-4" data-loading="جارٍ الحفظ..."><i class="bi bi-check2"></i> حفظ التعديلات</button>
+            <a asp-controller="Plants" asp-action="Details" asp-route-id="@Model.PlantId" asp-fragment="maintenance" class="btn btn-light">إلغاء</a>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
