@@ -110,7 +110,7 @@ a { text-decoration: none; }
 .sidebar-footer { padding: 1rem; border-top: 1px solid rgba(255, 255, 255, .06); }
 .user-chip { display: flex; align-items: center; gap: .7rem; }
 .avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .9rem; background: #1f3a52; color: #cfe6f7; flex-shrink: 0; text-transform: uppercase; }
-.user-chip .email { color: #fff; font-size: .85rem; font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-chip .email { direction: ltr; text-align: right; color: #fff; font-size: .85rem; font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-chip .role { font-size: .75rem; color: var(--wts-sidebar-text); }
 
 .app-topbar { position: sticky; top: 0; z-index: 1020; height: 64px; display: flex; align-items: center; gap: 1rem; padding: 0 1.5rem; background: rgba(255, 255, 255, .85); backdrop-filter: saturate(180%) blur(8px); border-bottom: 1px solid var(--wts-border); }
@@ -331,3 +331,5 @@ textarea.form-control { min-height: 110px; }
   .page-title { font-size: 1.35rem; }
   .metric-grid { gap: .35rem; }
 }
+/* يحصر العناصر المطلقة (مثل .visually-hidden داخل رؤوس الجداول) داخل حاوية التمرير، فلا تتسع الصفحة أفقياً على الجوال */
+.table-responsive { position: relative; }
